@@ -1,0 +1,178 @@
+<!doctype html>
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width" />
+  <title>LLM Utils - Lightweight utils powered by LLM</title>
+  <script :version="0.2.1-alpha.1" src="/toy/veps.js"></script>
+</head>
+
+<style>
+  #\$showCfg,
+  #\$showCfg:not(:checked) ~ section {
+    display: none;
+  }
+  section {
+    position: absolute;
+    inset: 46px 8px 0 8px;
+    display: grid;
+    grid: repeat(9, 30px) 1fr / 5em 1fr;
+    gap: 8px;
+    background: Canvas;
+  }
+  body {
+    display: grid;
+    grid: 30px 1fr 1fr / 30px 1fr 30px;
+    gap: 8px;
+    height: calc(100vh - 16px);
+  }
+  body > :is(label, select, button) {
+    line-height: 30px;
+    text-align: center;
+    background: Canvas;
+    border: 1px solid #777;
+  }
+  textarea {
+    grid-column: span 3;
+  }
+  #\$showCfg + label::after {
+    content: "≡";
+  }
+  #\$showCfg:checked + label::after {
+    content: "×";
+  }
+  #\$go::after {
+    content: ">";
+  }
+  #\$go.pending::after {
+    content: "•\00a0\00a0";
+    animation: 1s linear infinite pending;
+  }
+  @keyframes pending {
+    33% {
+      content: "\00a0•\00a0";
+    }
+    66% {
+      content: "\00a0\00a0•";
+    }
+  }
+</style>
+
+<body>
+  <input id="$showCfg" type="checkbox" />
+  <label for="$showCfg"></label>
+  <select id="$op">
+    <option value="normal_chat">Normal Chat</option>
+    <option value="split_address">Split Address</option>
+    <option value="translate_en_zh">Translate en · zh</option>
+    <option value="translate_vi_zh">Translate vi · zh</option>
+  </select>
+  <button id="$go"></button>
+  <section id="$cfg">
+    <label for="$baseUrl">Base URL</label>
+    <input id="$baseUrl" placeholder="https://api.openai.com/v1/" />
+    <label for="$apiKey">API Key</label>
+    <input id="$apiKey" placeholder="sk-xxx" />
+    <label for="$model">Model</label>
+    <input id="$model" placeholder="gpt-4o" />
+  </section>
+  <textarea id="$in" placeholder="Input"></textarea>
+  <textarea id="$out" placeholder="Output"></textarea>
+</body>
+
+<script>
+  // node . serve ; ln -sf ../../../source/toys/llmutils/index.html public/toy/llmutils/index.html
+  if (localStorage.llmutils) {
+    const { baseUrl, apiKey, model, op } = JSON.parse(localStorage.llmutils);
+    $baseUrl.value = baseUrl;
+    $apiKey.value = apiKey;
+    $model.value = model;
+    $op.value = op;
+  } else {
+    $showCfg.click();
+  }
+  $cfg.onchange = $op.onchange = () => {
+    localStorage.llmutils = JSON.stringify({
+      baseUrl: ($baseUrl.value = $baseUrl.value.trim().replace(/\/$/, "")),
+      apiKey: ($apiKey.value = $apiKey.value.trim()),
+      model: ($model.value = $model.value.trim()),
+      op: $op.value,
+    });
+  };
+  const go = async () => {
+    let content = $in.value;
+    if ($op.value.startsWith("translate_")) {
+      let foreign, sample;
+      if ($op.value === "translate_en_zh")
+        [foreign, sample] = ["English", "Hello"];
+      if ($op.value === "translate_vi_zh")
+        [foreign, sample] = ["Vietnamese", "Xin chào"];
+      content = `\
+        Translate the text inside <text> tags between ${foreign} and Chinese.
+        Rules:
+        1. If the text is in ${foreign}, output "To Chinese:" on the first line, then the Chinese translation.
+        2. If the text is in Chinese, output "To ${foreign}:" on the first line, then the ${foreign} translation.
+        3. If the text is in any other language, output "Unsupported language".
+        4. Output ONLY the required format. Do not explain.
+        Examples:
+        <text>${sample}</text>
+        To Chinese:
+        你好
+        <text>你好</text>
+        To ${foreign}:
+        ${sample}
+      `;
+      content = content.replace(/\n +/g, "\n").trim() + "\n\n";
+      content += `Now translate the following text:\n<text>${$in.value}</text>\n`;
+    }
+    if ($op.value === "split_address") {
+      content = `
+        Extract the name, phone number, province/city/district, and detailed address from the Chinese text inside <text> tags.
+        Rules:
+        1. Output strictly in 4 lines: Name, Phone, Region, Detail.
+        2. Leave the value empty if missing.
+        3. If the text is not a Chinese address, output "Unsupported input".
+        4. Output ONLY the required format. Do not explain.
+        Examples:
+        <text>收件人：李四 13909874321 浙江省杭州市西湖区文三路90号东部软件园3号楼</text>
+        Name: 李四
+        Phone: 13909874321
+        Region: 浙江省 杭州市 西湖区
+        Detail: 文三路90号东部软件园3号楼
+        <text>北京市朝阳区建国路88号 SOHO现代城A座 18612341234 王五</text>
+        Name: 王五
+        Phone: 18612341234
+        Region: 北京市 朝阳区
+        Detail: 建国路88号 SOHO现代城A座
+        <text>Hello world</text>
+        Unsupported input
+      `;
+      content = content.replace(/\n +/g, "\n").trim() + "\n\n";
+      content += `Now extract from the following text:\n<text>${$in.value}</text>\n`;
+    }
+    const response = await fetch($baseUrl.value + "/chat/completions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + $apiKey.value },
+      body: JSON.stringify({
+        model: $model.value,
+        stream: false,
+        messages: [{ role: "user", content }],
+        thinking: { type: "disabled" }, // reasoning: { effort: "none" } // or use "low" instead
+      }),
+    });
+    $out.value = (await response.json()).choices[0].message.content;
+  };
+  $go.onclick = () => {
+    $go.classList.add("pending");
+    go().finally(() => $go.classList.remove("pending"));
+  };
+  $out.onclick = () => {
+    if ($op.value.startsWith("translate_")) {
+      $out.value = $out.value.replace(/^To [^\n]+:\n/, $in.value + "\n- ");
+      $out.focus();
+      $out.select();
+      $out.setSelectionRange(0, $out.value.length); // for some old safari
+      document.execCommand("copy");
+    }
+  };
+</script>

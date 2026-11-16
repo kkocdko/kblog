@@ -1,6 +1,8 @@
+*.tmp
 /.vscode
 /node_modules
 /package-lock.json
 /public
 /public_old
 /source/toys/cv/out.pdf
+/source/toys/cv/tips.md

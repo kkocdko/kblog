@@ -500,6 +500,7 @@ const posts = [];
     const { meta, content } = loadMdFile(`./source/posts/${fileName}`);
     meta.id = meta.date.replace(/:|\.| /g, "");
     meta.tags = meta.tags.split(" ");
+    if ((meta.id = "197012120000")) return; // New post template
     posts.push(meta);
     makePage({
       ...meta,

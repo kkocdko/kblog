@@ -63,7 +63,7 @@ update-desktop-database
 The custom font and homepage webview use lots of memory.
 
 ```sh
-curl -o orcaslicer.AppImage -L https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.4.2/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.4.2.AppImage
+curl -o orcaslicer.AppImage -L https://github.com/OrcaSlicer/OrcaSlicer/releases/download/v2.5.1/OrcaSlicer_Linux_AppImage_Ubuntu2404_V2.5.1.AppImage
 chmod +x orcaslicer.AppImage
 ./orcaslicer.AppImage --appimage-extract
 mv squashfs-root orcaslicer
